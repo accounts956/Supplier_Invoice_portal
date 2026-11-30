@@ -11,6 +11,8 @@ const SupplierInvoiceSchema = new mongoose.Schema({
   lastError:     { type: String, default: '' },
   sentAt:        { type: Date },
   messageId:     { type: String },
+  driveFileId:   { type: String, default: '' }, // ✅ NEW
+  driveError:    { type: String, default: '' }, // ✅ NEW
 }, { timestamps: true });
 
 module.exports = mongoose.model('SupplierInvoice', SupplierInvoiceSchema);
