@@ -5,6 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const SupplierInvoice = require('./SupplierInvoice.model');
+const { driveEnabled, uploadToDrive } = require('./drive'); // ✅ NEW
 // ⚠️ point this at your existing admin auth guard
 const { protect, adminOnly } = require('../../shared/middleware/auth');
 
@@ -259,6 +260,28 @@ const trySendBatch = async (docs) => {
   return result;
 };
 
+// ✅ NEW: store the uploaded file in the Google Drive folder. Never throws, so the
+// existing email flow is unaffected; the result is saved on the record and logged.
+const saveToDrive = async (doc) => {
+  if (!driveEnabled()) return;
+  try {
+    const safeName = path.basename(doc.originalName).replace(/[^\w.\- ]/g, '_');
+    const stamp = new Date().toISOString().slice(0, 10);
+    const r = await uploadToDrive({
+      filePath: path.join(UPLOAD_DIR, doc.storedName),
+      name: `${stamp}_${doc.supplierEmail}_${safeName}`,
+      mimeType: doc.mimeType,
+    });
+    doc.driveFileId = r.id;
+    doc.driveError = '';
+    console.log('[supplier-invoice] Drive upload OK:', r.id, r.name);
+  } catch (e) {
+    doc.driveError = String(e.message || e).slice(0, 300);
+    console.error('[supplier-invoice] Drive upload FAILED:', doc.driveError);
+  }
+  await doc.save();
+};
+
 // ---------- PUBLIC: supplier submit ----------
 router.post('/', (req, res) => {
   upload.single('invoice')(req, res, async (uploadErr) => {
@@ -290,6 +313,8 @@ router.post('/', (req, res) => {
         mimeType: file.mimetype,
         size: file.size,
       });
+
+      await saveToDrive(doc); // ✅ NEW: copy to Google Drive (email flow below unchanged)
 
       // ✅ NEW: wait for the SMTP result before replying (replaces the early 201 + background send)
       const sent = await trySend(doc);
@@ -360,6 +385,7 @@ router.post('/multiple', (req, res) => {
           size: file.size,
         }));
       }
+      await Promise.all(docs.map(saveToDrive)); // ✅ NEW: copy every file to Google Drive
       const sent = await trySendBatch(docs);
       if (!sent.ok) return res.status(502).json({ message: mailErrMsg(sent.code) });
       res.status(201).json({ message: 'Invoices sent', sent: docs.length });
