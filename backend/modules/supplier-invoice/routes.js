@@ -91,7 +91,7 @@ const buildMime = (opts) =>
   );
 
 const gmailEnabled = () =>
-  !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN);
+  !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && (process.env.GMAIL_REFRESH_TOKEN || process.env.GOOGLE_REFRESH_TOKEN)); // ✅ CHANGED: accepts either name
 
 const getGmailAccessToken = async () => {
   let r;
@@ -102,7 +102,7 @@ const getGmailAccessToken = async () => {
       body: new URLSearchParams({
         client_id: process.env.GOOGLE_CLIENT_ID,
         client_secret: process.env.GOOGLE_CLIENT_SECRET,
-        refresh_token: process.env.GMAIL_REFRESH_TOKEN,
+        refresh_token: process.env.GMAIL_REFRESH_TOKEN || process.env.GOOGLE_REFRESH_TOKEN, // ✅ CHANGED
         grant_type: 'refresh_token',
       }),
       signal: AbortSignal.timeout(20000),
@@ -378,6 +378,7 @@ router.post('/', (req, res) => {
       if (sent.status !== 'sent') {
         const c = sent._errCode;
         const msg =
+          c === 'ECONFIG' ? 'Email service is not configured. Please contact the accounts team.' : // ✅ NEW
           c === 'EAUTH' ? 'Email service login failed. Please contact the accounts team.' :
           c === 'EENVELOPE' ? 'The accounts email address was rejected. Please contact the accounts team.' :
           ['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'EDNS'].includes(c) ? 'Could not reach the email server. Please try again later.' :
@@ -425,6 +426,7 @@ router.post('/multiple', (req, res) => {
     }
 
     const mailErrMsg = (c) =>
+      c === 'ECONFIG' ? 'Email service is not configured. Please contact the accounts team.' : // ✅ NEW
       c === 'EAUTH' ? 'Email service login failed. Please contact the accounts team.' :
       c === 'EENVELOPE' ? 'The accounts email address was rejected. Please contact the accounts team.' :
       ['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'EDNS'].includes(c) ? 'Could not reach the email server. Please try again later.' :
