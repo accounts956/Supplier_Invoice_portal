@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
-
+const startKeepAlive = require('./keepAlive'); // ✅ NEW
 const app = express();
 // CORS_ORIGIN may be a comma-separated list, e.g. https://a.vercel.app,https://b.vercel.app
 const origins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
@@ -29,13 +29,7 @@ async function start() {
   app.listen(PORT, () => {
     console.log(`API running on http://localhost:${PORT}`);
     // Keep-alive: Render's free tier sleeps after ~15 min without inbound traffic.
-    if (process.env.RENDER_EXTERNAL_URL) {
-      setInterval(() => {
-        fetch(`${process.env.RENDER_EXTERNAL_URL}/api/health`).catch((e) =>
-          console.warn('keep-alive ping failed:', e.message)
-        );
-      }, 10 * 60 * 1000).unref();
-    }
+      startKeepAlive(); // ✅ NEW (replaces the inline keep-alive block)
   });
 }
 
